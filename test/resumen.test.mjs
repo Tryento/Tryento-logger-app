@@ -193,6 +193,7 @@ test('30 days: the oven and the food', () => {
   const { periodo: p } = resumenLab(vista(), { periodo: '30' });
   assert.deepEqual(p.horno, {
     al_horno: { n: 3, kg: 41.07 },
+    produccion: { n: 2, historicas: 0, kg: 9.38 },
     terminadas: { n: 2, kg_entrada: 29.8, kg_salida: 9.38, rendimiento_pct: 31, rango_pct: { min: 30, max: 35 },
                   temp_media: 82, temp_final: 92 }
   });
@@ -203,6 +204,36 @@ test('30 days: the oven and the food', () => {
     ensilados_hechos: { n: 1, kg: 50 },
     ensilados_terminados: { n: 1, kg: 40, consumido_kg: 2, descartado_kg: 38, consumido_pct: 5 }
   });
+});
+
+test('mixes the notebook with app records in the same period, including partial harvest matches', () => {
+  const s = lab();
+  s.separacion = s.separacion.map(x => x.id === 's12' ? { ...x, fecha: d('2026-10-09') } : x);
+  const fila = (categoria, fecha, g, extra = {}) => ({ categoria, fecha, peso_confirmado_g: g, ...extra });
+  s.bitacora_historica = [
+    fila('COSECHA_HUEVOS', '2026-09-25', 9000, { modulo: 'ICA' }), // Existing app weight takes priority.
+    fila('COSECHA_HUEVOS', '2026-08-31', 7, { modulo: 'ICA' }),
+    fila('COSECHA_LARVAS', '2026-10-09', 25000, { desglose_g: [22000, 3000] }), // 12 + 10 kg already in app.
+    fila('COSECHA_LARVAS', '2026-10-12', 9000),
+    fila('COSECHA_LARVAS', '2026-09-25', 4000),
+    fila('SECADO', '2026-10-10', 6300),
+    fila('SECADO', '2026-08-31', 1620),
+    fila('INGRESO_MATERIAL', '2026-10-20', 40000),
+    fila('INGRESO_MATERIAL', '2026-08-31', 18000)
+  ];
+  const { periodo: todo, semanas, ahora } = resumenLab(vista(s), { periodo: 'todo' });
+  assert.deepEqual([todo.recolectas.n, todo.recolectas.g], [8, 72]);
+  assert.deepEqual(todo.cosecha, { kg: 49.5, soplados: 2, soplado_kg: 7 });
+  assert.equal(semanas.find(x => x.desde === '2026-10-05').cosechado_kg, 25);
+  assert.deepEqual(todo.horno.produccion, { n: 3, historicas: 1, kg: 11 });
+  assert.equal(todo.horno.terminadas.rendimiento_pct, 31);
+  assert.equal(todo.alimento.recibido.kg, 218);
+  assert.equal(ahora.bodega_kg, 110);
+  const { periodo: reciente } = resumenLab(vista(s), { periodo: '30' });
+  assert.deepEqual([reciente.recolectas.n, reciente.recolectas.g], [6, 60]);
+  assert.equal(reciente.cosecha.kg, 49.5);
+  assert.equal(reciente.horno.produccion.kg, 9.38);
+  assert.equal(reciente.alimento.recibido.kg, 100);
 });
 
 test('7 days and everything', () => {

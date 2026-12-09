@@ -131,9 +131,11 @@ const PERIODO_TXT = { 7: 'Últimos 7 días', 30: 'Últimos 30 días' };
  * The Resumen tab: what there is now (each tile opens the tab it lives on),
  * the last eight weeks, and how the chosen period went.
  */
-export async function getResumen({ periodo = '30' } = {}) {
+export async function getResumen({ periodo } = {}) {
   const v = await vistaActual(await openDb());
-  const { ahora: a, semanas, periodo: p, bitacora: b } = resumenLab(v, { periodo });
+  const { ahora: a, semanas, periodo: p } = resumenLab(v, {
+    periodo: periodo ?? (v.bitacoraHistorica.length ? 'todo' : '30')
+  });
 
   const jaulasSub = a.jaulas.total
     ? [a.jaulas.generaciones.map(g => (g.n > 1 ? `F${g.generacion} ×${g.n}` : `F${g.generacion}`)).join(' · '),
@@ -170,7 +172,7 @@ export async function getResumen({ periodo = '30' } = {}) {
   const cerradasL = [L.cerradas.incubadoras ? plural(L.cerradas.incubadoras, 'cerrada en la incubadora', 'cerradas en la incubadora') : null,
                      L.cerradas.cajas ? plural(L.cerradas.cajas, 'caja cerrada antes de tiempo', 'cajas cerradas antes de tiempo') : null]
     .filter(Boolean).join(' · ');
-  const S = p.separaciones, C = p.chequeos, X = p.cierres;
+  const S = p.separaciones, C = p.chequeos, X = p.cierres, cosecha = p.cosecha;
   const larvas = {
     titulo: 'CICLO DE LAS LARVAS',
     nota: L.n
@@ -190,8 +192,9 @@ export async function getResumen({ periodo = '30' } = {}) {
         sub: `Plan: día ${L.plan.separacion}` }
     ] : [],
     lineas: [
+      cosecha.soplados ? `Cosecha del periodo: ${kgTxt(cosecha.kg)} kg · incluye ${kgTxt(cosecha.soplado_kg)} kg de soplados de la bitácora` : null,
       S.n ? `Separaciones: ${plural(S.n, 'caja', 'cajas')} · ${kgTxt(S.kg)} kg → ${kgTxt(S.coccion_kg)} kg al horno y ${kgTxt(S.retorno_kg)} kg al insectario`
-          : 'Ninguna separación en este periodo.',
+          : cosecha.soplados ? null : 'Ninguna separación en este periodo.',
       C.n ? ['Chequeos: ' + C.n, medidaTxt(C.humedad, '% de humedad'), medidaTxt(C.temperatura, '°C')].filter(Boolean).join(' · ')
           : 'Ningún chequeo en este periodo.',
       X.n ? 'Cerrados antes de tiempo: ' + [X.incubadoras ? plural(X.incubadoras, 'incubadora', 'incubadoras') : null,
@@ -219,20 +222,20 @@ export async function getResumen({ periodo = '30' } = {}) {
     ].filter(Boolean)
   };
 
-  const H = p.horno, T = H.terminadas;
+  const H = p.horno, T = H.terminadas, produccion = H.produccion;
   const rangoH = T.rango_pct && T.rango_pct.min !== T.rango_pct.max ? `Entre ${T.rango_pct.min} y ${T.rango_pct.max} %` : null;
   const horno = {
     titulo: 'HORNO',
     nota: '',
     tiles: [
-      { valor: String(T.n), label: T.n === 1 ? 'cochada terminada' : 'cochadas terminadas',
-        sub: T.n ? `${kgTxt(T.kg_entrada)} kg → ${kgTxt(T.kg_salida)} kg` : '' },
+      { valor: String(produccion.n), label: produccion.n === 1 ? 'cochada terminada' : 'cochadas terminadas',
+        sub: produccion.n ? `${kgTxt(produccion.kg)} kg de producto seco` : '' },
       { valor: T.rendimiento_pct === null ? '—' : `${T.rendimiento_pct} %`, label: 'rendimiento del horno',
-        sub: [rangoH, 'Peso final ÷ peso inicial'].filter(Boolean).join(' · ') }
+        sub: [rangoH, produccion.historicas ? 'Cochadas con peso de entrada y salida' : 'Peso final ÷ peso inicial'].filter(Boolean).join(' · ') }
     ],
     lineas: [
       H.al_horno.n ? `Al horno: ${plural(H.al_horno.n, 'cochada', 'cochadas')} · ${kgTxt(H.al_horno.kg)} kg`
-                   : 'Ninguna cochada entró al horno en este periodo.',
+                   : produccion.historicas ? null : 'Ninguna cochada entró al horno en este periodo.',
       T.n ? `Temperatura promedio: ${T.temp_media === null ? '—' : `${kgTxt(T.temp_media)} °C`} a mitad · ${kgTxt(T.temp_final)} °C al final` : null
     ].filter(Boolean)
   };
@@ -258,23 +261,13 @@ export async function getResumen({ periodo = '30' } = {}) {
     ]
   };
 
-  const bitacora = b && {
-    titulo: 'BITÁCORA HISTÓRICA',
-    nota: `${diaTxt(b.desde)}/${b.desde.slice(0, 4)} al ${diaTxt(b.hasta)}/${b.hasta.slice(0, 4)} · ${b.filas} registros`,
-    tiles: [
-      { valor: `${kgTxt(b.recolectas.g)} g`, label: 'huevos', sub: `${b.recolectas.n} recolectas con peso` },
-      { valor: `${kgTxt(b.soplados.kg)} kg`, label: 'larvas sopladas', sub: `${b.soplados.n} registros con peso utilizable` },
-      { valor: `${kgTxt(b.secados.kg)} kg`, label: 'producto seco', sub: `${b.secados.n} lotes con peso final` },
-      { valor: `${kgTxt(b.recepciones.kg)} kg`, label: 'bagazo recibido', sub: `${b.recepciones.n} entregas con peso conciliado` }
-    ]
-  };
-
   return ok({
-    ahora, alerta, bitacora,
+    ahora, alerta,
     semanas: semanas.map(s => ({
       desde: s.desde, etiqueta: diaTxt(s.desde), en_curso: s.en_curso,
       titulo: s.en_curso ? 'Esta semana (en curso)' : `Semana del ${diaTxt(s.desde)}`,
-      recolectas: s.recolectas, g: s.recolectado_g, separaciones: s.separaciones, kg: s.separado_kg
+      recolectas: s.recolectas, g: s.recolectado_g, separaciones: s.separaciones,
+      soplados: s.soplados, kg: s.cosechado_kg
     })),
     periodo: {
       clave: p.clave,

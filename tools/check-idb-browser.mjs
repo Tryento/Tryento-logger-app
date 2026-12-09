@@ -634,7 +634,7 @@ console.log('\nEscenario 4 — el ciclo completo, en la pantalla, en modo proteg
     })()`);
     check(columnas === 14, 'resumen: cada semana anterior es una columna que se toca (7 por gráfica)', String(columnas));
     check(Boolean(await ve(': 0 g en 0 recolectas')), 'resumen: tocar una columna lee su semana');
-    await paso('resumen: los números de cada semana', () => tap('Ver los números de cada semana'), 'KG SEP.');
+    await paso('resumen: los números de cada semana', () => tap('Ver los números de cada semana'), 'KG LARVAS');
     await paso('resumen: los últimos 7 días', () => tap('7 días'), 'Últimos 7 días · desde el');
     // The tabs and the tiles on a narrow phone: nothing runs over, nothing scrolls sideways.
     await b.viewport(360);

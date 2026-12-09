@@ -33,6 +33,44 @@ const medidas = xs => (xs.length ? { prom: redondeo(promedio(xs)), ...rango(xs) 
 const diaDe = v => (v ? farmDay(v) : null);
 const ms = v => Date.parse(v);
 const lunes = dia => addDays(dia, 1 - diaSemana(dia));
+const BAGAZO = 'Bagazo de cerveza (BSG)';
+
+/** Completa los pesos de la app con su saldo documentado en la bitácora. */
+function pesosPendientes(filas, categoria, actuales, pesoKg, fecha = x => diaDe(x.fecha)) {
+  const porDia = new Map();
+  for (const actual of actuales) {
+    const dia = fecha(actual);
+    if (!dia) continue;
+    const pesos = porDia.get(dia) ?? [];
+    pesos.push(Math.round(num(pesoKg(actual)) * 1000));
+    porDia.set(dia, pesos);
+  }
+  const faltantes = [];
+  for (const b of filas) {
+    const peso = Number(b.peso_confirmado_g);
+    if (b.categoria !== categoria || !(peso > 0)) continue;
+    const pesos = porDia.get(b.fecha) ?? [];
+    if (pesos.includes(peso) || pesos.reduce((a, g) => a + g, 0) === peso) continue;
+
+    const libres = [...pesos];
+    let cubierto = 0;
+    let sumas = [0];
+    for (const g of b.desglose_g ?? []) {
+      const i = libres.indexOf(g);
+      if (i >= 0) {
+        cubierto += g;
+        libres.splice(i, 1);
+      } else {
+        sumas = sumas.concat(sumas.map(s => s + g));
+      }
+    }
+    // Algunas cosechas se anotaron por grupo y luego por cajas en la app.
+    const resto = libres.reduce((a, g) => a + g, 0);
+    if (sumas.includes(resto)) cubierto += resto;
+    if (cubierto < peso) faltantes.push({ fecha: b.fecha, kg: (peso - cubierto) / 1000 });
+  }
+  return faltantes;
+}
 
 /**
  * @param v        a vista (construirVista)
@@ -46,6 +84,10 @@ export function resumenLab(v, { periodo = '30', semanas = 8 } = {}) {
   const en = dia => Boolean(dia) && dia <= v.hoy && (!desde || dia >= desde);
   const filas = (v.bitacoraHistorica || []).filter(b => b.fecha <= v.hoy);
   const huevos = filas.filter(b => b.categoria === 'COSECHA_HUEVOS' && Number(b.peso_confirmado_g) > 0);
+  const soplados = pesosPendientes(filas, 'COSECHA_LARVAS', v.separaciones, x => x.peso_total_kg);
+  const secados = pesosPendientes(filas, 'SECADO', v.cochadas.filter(c => c.final), c => c.final.peso_kg, c => diaDe(c.final.fecha));
+  const bagazo = v.recepciones.filter(r => r.material?.trim().toLowerCase() === BAGAZO.toLowerCase());
+  const recibidos = pesosPendientes(filas, 'INGRESO_MATERIAL', bagazo, r => r.kg);
   const nombre = x => x?.trim().toUpperCase();
   const claveRecolecta = (insectario, fecha) => `${nombre(insectario)}:${fecha}`;
   const diasRegistrados = new Set(v.incubadoras.map(i => claveRecolecta(i.jaula?.nombre, i.dia0)));
@@ -61,33 +103,15 @@ export function resumenLab(v, { periodo = '30', semanas = 8 } = {}) {
   }
   return {
     ahora: ahora(v),
-    semanas: porSemana(v, semanas, recolectas),
-    bitacora: resumenBitacora(filas, huevos),
+    semanas: porSemana(v, semanas, recolectas, soplados),
     periodo: {
       clave, dias, desde, hasta: v.hoy,
       ...insectario(v, en, recolectas.filter(i => en(i.dia0))),
       larvas: ciclosLarvas(v, en),
-      ...eventosLarvas(v, en),
-      horno: horno(v, en),
-      alimento: alimento(v, en)
+      ...eventosLarvas(v, en, soplados.filter(b => en(b.fecha))),
+      horno: horno(v, en, secados.filter(b => en(b.fecha))),
+      alimento: alimento(v, en, recibidos.filter(b => en(b.fecha)))
     }
-  };
-}
-
-function resumenBitacora(filas, huevos) {
-  if (!filas.length) return null;
-  const fechas = filas.map(b => b.fecha).sort();
-  const pesos = categoria => filas.filter(b => b.categoria === categoria && Number(b.peso_confirmado_g) > 0);
-  const kg = xs => kg3(suma(xs, b => b.peso_confirmado_g) / 1000);
-  const soplados = pesos('COSECHA_LARVAS');
-  const secados = pesos('SECADO');
-  const recepciones = pesos('INGRESO_MATERIAL');
-  return {
-    desde: fechas[0], hasta: fechas.at(-1), filas: filas.length,
-    recolectas: { n: huevos.length, g: suma(huevos, b => b.peso_confirmado_g) },
-    soplados: { n: soplados.length, kg: kg(soplados) },
-    secados: { n: secados.length, kg: kg(secados) },
-    recepciones: { n: recepciones.length, kg: kg(recepciones) }
   };
 }
 
@@ -128,13 +152,13 @@ function ahora(v) {
 
 /* ── the last weeks, Monday to Sunday ─────────────────────────────────────── */
 
-function porSemana(v, n, recolectas) {
+function porSemana(v, n, recolectas, soplados) {
   const actual = lunes(v.hoy);
   const out = [];
   for (let k = n - 1; k >= 0; k--) {
     const desde = addDays(actual, -7 * k);
     out.push({ desde, hasta: addDays(desde, 6), en_curso: k === 0,
-               recolectas: 0, recolectado_g: 0, separaciones: 0, separado_kg: 0 });
+               recolectas: 0, recolectado_g: 0, separaciones: 0, separado_kg: 0, soplados: 0, soplado_kg: 0 });
   }
   const de = dia => (dia ? out.find(s => dia >= s.desde && dia <= s.hasta) : null);
   for (const i of recolectas) {
@@ -145,7 +169,11 @@ function porSemana(v, n, recolectas) {
     const s = de(diaDe(x.fecha));
     if (s) { s.separaciones++; s.separado_kg = kg3(s.separado_kg + num(x.peso_total_kg)); }
   }
-  return out;
+  for (const b of soplados) {
+    const s = de(b.fecha);
+    if (s) { s.soplados++; s.soplado_kg = kg3(s.soplado_kg + b.kg); }
+  }
+  return out.map(s => ({ ...s, cosechado_kg: kg3(s.separado_kg + s.soplado_kg) }));
 }
 
 /* ── the insectario ───────────────────────────────────────────────────────── */
@@ -240,7 +268,7 @@ function ciclosLarvas(v, en) {
 }
 
 /** What happened to the larvae in the period, by the day it happened. */
-function eventosLarvas(v, en) {
+function eventosLarvas(v, en, soplados) {
   const seps = v.separaciones.filter(x => en(diaDe(x.fecha)));
   const reparto = seps.map(x => repartoSeparacion(x.peso_total_kg, x.pct_coccion ?? v.cfg.pct_coccion));
   const chequeos = v.chequeos.filter(c => en(diaDe(c.fecha)));
@@ -250,9 +278,12 @@ function eventosLarvas(v, en) {
     incubadoras: cerradas(v.incubadoras), cajas: cerradas(v.cajas),
     cochadas: cerradas(v.cochadas), bandejas: cerradas(v.bandejas)
   };
+  const separado = suma(seps, x => x.peso_total_kg);
+  const soplado = suma(soplados, x => x.kg);
   return {
+    cosecha: { kg: kg3(separado + soplado), soplados: soplados.length, soplado_kg: soplado },
     separaciones: {
-      n: seps.length, kg: suma(seps, x => x.peso_total_kg),
+      n: seps.length, kg: separado,
       coccion_kg: suma(reparto, r => r.coccion_kg), retorno_kg: suma(reparto, r => r.retorno_kg)
     },
     chequeos: { n: chequeos.length, humedad: medidas(valores('humedad_pct')), temperatura: medidas(valores('temperatura_c')) },
@@ -262,7 +293,7 @@ function eventosLarvas(v, en) {
 
 /* ── the oven ─────────────────────────────────────────────────────────────── */
 
-function horno(v, en) {
+function horno(v, en, secados) {
   const alHorno = v.cochadas.filter(c => en(diaDe(c.horno_at)));
   const terminadas = v.cochadas.filter(c => c.final && en(diaDe(c.final.fecha)));
   const entrada = suma(terminadas, c => c.peso_inicial_kg);
@@ -272,6 +303,8 @@ function horno(v, en) {
   const conMedia = terminadas.filter(c => c.media);
   return {
     al_horno: { n: alHorno.length, kg: suma(alHorno, c => c.peso_inicial_kg) },
+    produccion: { n: terminadas.length + secados.length, historicas: secados.length,
+                  kg: kg3(salida + suma(secados, c => c.kg)) },
     terminadas: {
       n: terminadas.length, kg_entrada: entrada, kg_salida: salida,
       rendimiento_pct: pct(salida, entrada), rango_pct: rango(porCochada),
@@ -283,14 +316,15 @@ function horno(v, en) {
 
 /* ── food ─────────────────────────────────────────────────────────────────── */
 
-function alimento(v, en) {
+function alimento(v, en, recibidos) {
   const dados = [
     ...v.incubadoras.map(i => ({ id: i.id, fecha: i.recolecta_at, kg: i.alimento_inicial_kg })),
     ...v.alimentaciones.map(a => ({ id: a.id, fecha: a.fecha, kg: a.kg }))
   ].filter(c => num(c.kg) > 0 && en(diaDe(c.fecha)));
   const sin = dados.map(c => v.alimento.consumos.get(c.id)?.sin_ensilado_kg || 0);
 
-  const recepciones = v.recepciones.filter(r => en(diaDe(r.fecha)));
+  const recepciones = [...v.recepciones.filter(r => en(diaDe(r.fecha))),
+                      ...recibidos.map(b => ({ material: BAGAZO, kg: b.kg }))];
   const porMaterial = new Map();
   for (const r of recepciones) porMaterial.set(r.material, kg3((porMaterial.get(r.material) || 0) + num(r.kg)));
 

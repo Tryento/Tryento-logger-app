@@ -482,7 +482,7 @@ a:hover{color:#4ADE80}
 <sc-if value="{{ resVerTabla }}" hint-placeholder-val="{{ false }}">
 <div style="background:#141C16;border:1px solid #1D2A21;border-radius:12px;padding:4px 12px;display:flex;flex-direction:column">
   <div style="display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr 1fr;gap:6px;padding:8px 0;font-size:11px;font-weight:600;letter-spacing:.05em;color:#7FA189;border-bottom:1px solid #1D2A21">
-    <div>SEMANA</div><div style="text-align:right">RECOL.</div><div style="text-align:right">G</div><div style="text-align:right">CAJAS</div><div style="text-align:right">KG SEP.</div>
+    <div>SEMANA</div><div style="text-align:right">RECOL.</div><div style="text-align:right">G</div><div style="text-align:right">CAJAS</div><div style="text-align:right">KG LARVAS</div>
   </div>
   <sc-for list="{{ resFilas }}" as="r" hint-placeholder-count="8">
     <div style="display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr 1fr;gap:6px;padding:7px 0;font-size:13.5px;color:#C9E2CF;font-variant-numeric:tabular-nums;border-bottom:1px solid #182219">
@@ -1451,7 +1451,7 @@ class Component extends DCLogic {
         const [a, c] = await Promise.all([d(api.getAlimento()), d(api.listContenedores())]);
         return { alimento: a, contenedores: c };
       }
-      case 'resumen': return { resumen: await d(api.getResumen({ periodo: ctx.periodo || '30' })) };
+      case 'resumen': return { resumen: await d(api.getResumen({ periodo: ctx.periodo })) };
       case 'revisar': return { revisar: await d(api.getRevisar()) };
       case 'incubadora': return { det: await d(api.getIncubadora(ctx.id)) };
       case 'caja': return { det: await d(api.getCaja(ctx.id)) };
@@ -2182,7 +2182,11 @@ class Component extends DCLogic {
     };
     vals.resCharts = R ? [
       serie('Recolectado · g', 'g', 'g', x => x.titulo + ': ' + kgTxt(x.g) + ' g en ' + veces(x.recolectas, 'recolecta', 'recolectas')),
-      serie('Separado · kg', 'kg', 'kg', x => x.titulo + ': ' + kgTxt(x.kg) + ' kg de ' + veces(x.separaciones, 'caja', 'cajas'))
+      serie('Larvas cosechadas · kg', 'kg', 'kg', x => {
+        const detalle = [x.separaciones ? veces(x.separaciones, 'caja', 'cajas') : '',
+          x.soplados ? veces(x.soplados, 'soplado de la bitácora', 'soplados de la bitácora') : ''].filter(Boolean).join(' y ');
+        return x.titulo + ': ' + kgTxt(x.kg) + ' kg' + (detalle ? ' de ' + detalle : '');
+      })
     ] : [];
     vals.resVerTabla = !!s.resTabla;
     vals.resTablaLabel = s.resTabla ? 'Ocultar los números' : 'Ver los números de cada semana';
@@ -2193,8 +2197,7 @@ class Component extends DCLogic {
     vals.resPeriodos = [['7', '7 días'], ['30', '30 días'], ['todo', 'Todo']].map(p =>
       this.chip(p[1], !!P && P.clave === p[0], () => this.open('resumen', { periodo: p[0] }, { push: false })));
     vals.resPeriodoTitulo = P ? P.titulo : '';
-    const secciones = P ? P.secciones : [];
-    vals.resSecciones = (R?.bitacora ? [R.bitacora, ...secciones] : secciones).map(sec => {
+    vals.resSecciones = P ? P.secciones.map(sec => {
       const maxG = Math.max(0, ...(sec.barras || []).map(b => b.g));
       const m = sec.medidor;
       return {
@@ -2208,7 +2211,7 @@ class Component extends DCLogic {
         medidorAncho: m ? m.pct + '%' : '0%', medidorResto: !!m && m.pct < 100,
         lineas: (sec.lineas || []).map(texto => ({ texto }))
       };
-    });
+    }) : [];
 
     /* revisar */
     vals.revisarRows = s.revisar.map(x => ({
