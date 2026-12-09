@@ -26,7 +26,7 @@ export const STORES_VISTA = [
   'parametro', 'catalogo', 'contenedor', 'jaula', 'recepcion', 'ensilado',
   'ensilado_insumo', 'incubadora', 'distribucion', 'caja', 'chequeo', 'alimentacion',
   'separacion', 'cochada', 'cochada_origen', 'cochada_lectura', 'ingreso',
-  'bandeja_pupacion', 'jaula_evento'
+  'bandeja_pupacion', 'jaula_evento', 'bitacora_historica'
 ];
 
 const cronologico = (a, b) => String(a.fecha).localeCompare(String(b.fecha)) ||
@@ -188,7 +188,7 @@ export function construirVista(s, cfg = PROTOCOLO_DEFAULTS, { hoy = farmDay(), a
 
   return {
     hoy, cfg,
-    contenedores, recepciones,
+    contenedores, recepciones, bitacoraHistorica: v('bitacora_historica'),
     jaulas: jaulasV, incubadoras: incs, cajas: cajasV,
     cochadas: cochadasV, ingresos: ingresosV, bandejas: bandejasV,
     ensilados: ensiladosV, eventos,

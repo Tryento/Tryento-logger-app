@@ -82,14 +82,17 @@ test('a new phone: the first sync brings the lists and the settings', async () =
 test('register a container and the cages, once', async () => {
   S.s2 = okData(await w.registrarContenedor({ codigo: 'S2' })).id;
 
-  S.ica = okData(await w.registrarJaula({ nombre: 'ica', letra: 'a', lugar: 'Galpón 1', generacion: 7, fase: 'activa' })).id;
+  S.ica = okData(await w.registrarJaula({ nombre: 'ica', letra: 'a', lugar: 'Galpón 1', generacion: 6, fase: 'activa' })).id;
   S.icb = okData(await w.registrarJaula({ nombre: 'ICB', letra: 'B', lugar: 'Galpón 1', generacion: 6, fase: 'limpia' })).id;
   falla(await w.registrarJaula({ nombre: 'ICC', letra: 'A', generacion: 1, fase: 'activa' }), /ya es del insectario ICA/);
   falla(await w.registrarJaula({ nombre: 'ICC', letra: 'C', generacion: 1 }), /moscas o está limpio/);
+  // Nothing in the 2 % yet: the larvae's generation is typed, and the database takes 1 or more.
+  falla(await w.registrarIngreso({ jaula_id: S.icb, kg_larvas: 1, generacion_larvas: 0, bandejas: [{ peso_kg: 1 }] }),
+        /generación 1 o una siguiente/);
 
   const jaulas = okData(await r.getLaboratorio()).insectarios;
   assert.deepEqual(jaulas.map(j => [j.nombre, j.fase, j.generacion, j.activo]),
-                   [['ICA', 'activa', 7, true], ['ICB', 'limpia', 6, false]]);
+                   [['ICA', 'activa', 6, true], ['ICB', 'limpia', 6, false]]);
 });
 
 test('food: a recepción, an ensilado from it, opened on its día 21', async () => {
@@ -260,24 +263,24 @@ test('the insectario: cierre, limpieza, repopulate with the 2 %; the cage become
   await pausa();
 
   const vista = okData(await r.previewIngreso({ kg_larvas: '0,5', n_bandejas: 2 }));
-  assert.deepEqual([vista.kg, vista.generacion_larvas, vista.generacion_jaula, vista.mezcla], [0.5, 7, 8, false]);
+  assert.deepEqual([vista.kg, vista.generacion_larvas, vista.generacion_jaula, vista.mezcla], [0.5, 7, 7, false]);
   assert.deepEqual(vista.codigos, [`F7-B${DDMM}-1`, `F7-B${DDMM}-2`]);
 
   const ing = okData(await w.registrarIngreso({ jaula_id: S.ica, kg_larvas: '0,5',
     bandejas: [{ peso_kg: '4,7' }, { peso_kg: 3.9 }] }));
   S.ingA = ing.ingreso.id;
-  assert.equal(ing.ingreso.generacion, 8);
+  assert.equal(ing.ingreso.generacion, 7, 'el insectario toma la generación de sus larvas');
   assert.deepEqual(ing.bandejas.map(b => [b.codigo, b.estado]), [[`F7-B${DDMM}-1`, 'inactivo'], [`F7-B${DDMM}-2`, 'inactivo']]);
 
   // ICB was registered clean: straight in. Only 0.1 kg of the 2 % is left.
   const b = okData(await w.registrarIngreso({ jaula_id: S.icb, kg_larvas: 0.2, bandejas: [{ peso_kg: 4.7 }] }));
   S.ingB = b.ingreso.id;
-  assert.deepEqual([b.larvas.kg, b.larvas.faltan_kg, b.ingreso.generacion], [0.1, 0.1, 8]);
+  assert.deepEqual([b.larvas.kg, b.larvas.faltan_kg, b.ingreso.generacion], [0.1, 0.1, 7]);
   assert.deepEqual(b.bandejas.map(x => x.codigo), [`F7-B${DDMM}-3`]);
 
   const lab = okData(await r.getLaboratorio());
   assert.deepEqual(lab.insectarios.map(j => [j.nombre, j.fase, j.generacion, j.dia_ciclo]).sort(),
-                   [['ICA', 'activa', 8, 0], ['ICB', 'activa', 8, 0]]);
+                   [['ICA', 'activa', 7, 0], ['ICB', 'activa', 7, 0]]);
   assert.equal(lab.pool_kg, 0);
 
   // A recolecta now carries the new generation.
@@ -341,8 +344,8 @@ test('everything reaches the server in order, and nothing is refused', async () 
   assert.deepEqual(await one(`select estado, foto_key from app.cochada where id = $1`, [S.co]),
                    { estado: 'inactivo', foto_key: `cochada/${S.co}/foto-1.jpg` });
   assert.deepEqual((await pg.query(`select nombre, fase, generacion, ciclo_desde::text from app.jaula order by nombre`)).rows,
-                   [{ nombre: 'ICA', fase: 'activa', generacion: 8, ciclo_desde: HOY },
-                    { nombre: 'ICB', fase: 'activa', generacion: 8, ciclo_desde: HOY }]);
+                   [{ nombre: 'ICA', fase: 'activa', generacion: 7, ciclo_desde: HOY },
+                    { nombre: 'ICB', fase: 'activa', generacion: 7, ciclo_desde: HOY }]);
   assert.deepEqual(await one(`select nota, revisado_at is not null as revisado from app.ingreso where id = $1`, [S.ingA]),
                    { nota: 'larvas activas', revisado: true });
   assert.equal((await one(`select count(*)::int n from app.bandeja_pupacion`)).n, 3);

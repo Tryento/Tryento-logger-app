@@ -1249,6 +1249,10 @@ drop table if exists app.rack;
 alter table app.incubadora
   add column if not exists n_bandejas int not null default 1 check (n_bandejas >= 1);
 
+-- Los huevos se pesan al miligramo (0,009 g): con dos decimales se redondeaban.
+alter table app.incubadora alter column peso_inicial_g type numeric(10,3);
+alter table app.chequeo    alter column peso_g         type numeric(10,3);
+
 
 -- ── 2. Los ajustes nuevos ───────────────────────────────────────────────────
 
@@ -1593,4 +1597,40 @@ create policy fotos_reemplazar on storage.objects
 
 
 -- PostgREST: que lea el esquema nuevo ya.
+notify pgrst, 'reload schema';
+
+
+-- ############################################################################
+-- 0012_bitacora_historica.sql
+-- ############################################################################
+
+begin;
+
+-- Mediciones históricas de solo lectura para Resumen. Las notas originales
+-- se conservan en historico y quedan fuera de la sincronización.
+create table if not exists app.bitacora_historica (
+  id uuid primary key,
+  fecha date not null,
+  modulo text not null,
+  categoria text not null,
+  peso_confirmado_g numeric(12,3) check (peso_confirmado_g >= 0),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  deleted_at timestamptz
+);
+
+create index if not exists ix_bitacora_historica_updated on app.bitacora_historica (updated_at, id);
+drop trigger if exists t_updated_at on app.bitacora_historica;
+create trigger t_updated_at before update on app.bitacora_historica
+  for each row execute function app.touch_updated_at();
+
+alter table app.bitacora_historica enable row level security;
+drop policy if exists app_leer on app.bitacora_historica;
+create policy app_leer on app.bitacora_historica for select to anon, authenticated using (true);
+revoke all on app.bitacora_historica from public, anon, authenticated;
+grant select on app.bitacora_historica to anon, authenticated;
+grant select on app.bitacora_historica to service_role;
+
+commit;
+
 notify pgrst, 'reload schema';

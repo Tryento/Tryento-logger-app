@@ -44,17 +44,50 @@ export function resumenLab(v, { periodo = '30', semanas = 8 } = {}) {
   const dias = PERIODOS[clave];
   const desde = dias ? addDays(v.hoy, -(dias - 1)) : null;
   const en = dia => Boolean(dia) && dia <= v.hoy && (!desde || dia >= desde);
+  const filas = (v.bitacoraHistorica || []).filter(b => b.fecha <= v.hoy);
+  const huevos = filas.filter(b => b.categoria === 'COSECHA_HUEVOS' && Number(b.peso_confirmado_g) > 0);
+  const nombre = x => x?.trim().toUpperCase();
+  const claveRecolecta = (insectario, fecha) => `${nombre(insectario)}:${fecha}`;
+  const diasRegistrados = new Set(v.incubadoras.map(i => claveRecolecta(i.jaula?.nombre, i.dia0)));
+  const jaulas = new Map(v.jaulas.map(j => [nombre(j.nombre), j]));
+  // La bitácora trae un peso por insectario y día. Una recolecta operativa
+  // de ese mismo día tiene prioridad, incluso si su peso fue corregido.
+  const recolectas = [...v.incubadoras];
+  for (const b of huevos) {
+    if (diasRegistrados.has(claveRecolecta(b.modulo, b.fecha))) continue;
+    const jaula = jaulas.get(nombre(b.modulo));
+    recolectas.push({ jaula: jaula ?? { nombre: b.modulo }, jaula_id: jaula?.id ?? b.modulo, dia0: b.fecha,
+                      peso_inicial_g: b.peso_confirmado_g });
+  }
   return {
     ahora: ahora(v),
-    semanas: porSemana(v, semanas),
+    semanas: porSemana(v, semanas, recolectas),
+    bitacora: resumenBitacora(filas, huevos),
     periodo: {
       clave, dias, desde, hasta: v.hoy,
-      ...insectario(v, en),
+      ...insectario(v, en, recolectas.filter(i => en(i.dia0))),
       larvas: ciclosLarvas(v, en),
       ...eventosLarvas(v, en),
       horno: horno(v, en),
       alimento: alimento(v, en)
     }
+  };
+}
+
+function resumenBitacora(filas, huevos) {
+  if (!filas.length) return null;
+  const fechas = filas.map(b => b.fecha).sort();
+  const pesos = categoria => filas.filter(b => b.categoria === categoria && Number(b.peso_confirmado_g) > 0);
+  const kg = xs => kg3(suma(xs, b => b.peso_confirmado_g) / 1000);
+  const soplados = pesos('COSECHA_LARVAS');
+  const secados = pesos('SECADO');
+  const recepciones = pesos('INGRESO_MATERIAL');
+  return {
+    desde: fechas[0], hasta: fechas.at(-1), filas: filas.length,
+    recolectas: { n: huevos.length, g: suma(huevos, b => b.peso_confirmado_g) },
+    soplados: { n: soplados.length, kg: kg(soplados) },
+    secados: { n: secados.length, kg: kg(secados) },
+    recepciones: { n: recepciones.length, kg: kg(recepciones) }
   };
 }
 
@@ -95,7 +128,7 @@ function ahora(v) {
 
 /* ── the last weeks, Monday to Sunday ─────────────────────────────────────── */
 
-function porSemana(v, n) {
+function porSemana(v, n, recolectas) {
   const actual = lunes(v.hoy);
   const out = [];
   for (let k = n - 1; k >= 0; k--) {
@@ -104,7 +137,7 @@ function porSemana(v, n) {
                recolectas: 0, recolectado_g: 0, separaciones: 0, separado_kg: 0 });
   }
   const de = dia => (dia ? out.find(s => dia >= s.desde && dia <= s.hasta) : null);
-  for (const i of v.incubadoras) {
+  for (const i of recolectas) {
     const s = de(i.dia0);
     if (s) { s.recolectas++; s.recolectado_g = kg3(s.recolectado_g + num(i.peso_inicial_g)); }
   }
@@ -117,8 +150,7 @@ function porSemana(v, n) {
 
 /* ── the insectario ───────────────────────────────────────────────────────── */
 
-function insectario(v, en) {
-  const recolectas = v.incubadoras.filter(i => en(i.dia0));
+function insectario(v, en, recolectas) {
   const porJaula = new Map();
   for (const i of recolectas) {
     const j = porJaula.get(i.jaula_id) || { jaula_id: i.jaula_id, nombre: i.jaula?.nombre || '?', recolectas: 0, g: 0 };

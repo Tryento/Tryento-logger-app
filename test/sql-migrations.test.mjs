@@ -220,6 +220,9 @@ test('recolecta: día 0 is the farm day, one code however many bandejas', async 
   await assert.rejects(incubadora(db, { jaulaId: ja, codigo: 'F7A-1' }),
     err => err.code === '23505' && /ux_incubadora_codigo/.test(err.message));
   await assert.rejects(incubadora(db, { jaulaId: ja, codigo: 'F7A-9', bandejas: 0 }), code('23514'), 'al menos una bandeja');
+  // Eggs are weighed to the milligram.
+  await db.query(`update app.incubadora set peso_inicial_g = 0.009 where id = $1`, [inc]);
+  assert.equal((await one(db, `select peso_inicial_g::text from app.incubadora where id = $1`, [inc])).peso_inicial_g, '0.009');
   // Codes never change, so an incubadora corrected to another cage keeps its
   // number, and the other cage's own #1 must not collide with it.
   await incubadora(db, { jaulaId: jb, codigo: 'F7B-1' });
@@ -463,7 +466,7 @@ test('editar: listed fields only; a note or photo is not a value change', async 
                '2026-10-21T10:00:00Z');
   let m = await marcas();
   assert.equal(m.dia0, '2026-10-18', 'el día 0 sigue a la fecha corregida');
-  assert.equal(m.peso_inicial_g, '11.00');
+  assert.equal(m.peso_inicial_g, '11.000');
   assert.equal(m.editado_por, 'Ricardo');
   assert.equal(m.valores_editados_at, m.editado_at);
 
@@ -600,7 +603,7 @@ test('protected mode: no deleting, no direct changes, corrections with who and w
   await anon(`select app.editar('incubadora', $1, '{"peso_inicial_g": 11}'::jsonb, 'Ricardo', '2026-11-06T10:00:00Z')`, [inc]);
   assert.deepEqual(await one(db, `select peso_inicial_g::text, editado_por, valores_editados_at = '2026-11-06T10:00:00Z' as cuando
                                     from app.incubadora where id = $1`, [inc]),
-                   { peso_inicial_g: '11.00', editado_por: 'Ricardo', cuando: true });
+                   { peso_inicial_g: '11.000', editado_por: 'Ricardo', cuando: true });
   await assert.rejects(anon(`select app.editar('incubadora', $1, '{"nota": "x"}'::jsonb, '  ', null)`, [inc]), code('23514'));
   await anon(`select app.marcar_revisado('incubadora', $1, now(), 'Maria')`, [inc]);
 

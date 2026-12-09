@@ -20,7 +20,7 @@ import { allRows, rowById, rowsByIndex } from './store.js';
 import { vistaActual, protocolo } from './snapshot.js';
 import { motivosRevisar } from './vista.js';
 import { paraHoy, horaLocal } from './monitor.js';
-import { pasoLabel, cuandoLabel, cargaDistribucion, cargaDef, kg3 } from './protocolo.js';
+import { pasoLabel, cuandoLabel, cargaDistribucion, cargaDef, generacionDeHuevos, kg3 } from './protocolo.js';
 import { pool2 } from './pool.js';
 import { siguienteIncubadora, cajaCodigo, siguientesBandejas, siguienteCochada, ensiladoCodigo } from './ids.js';
 import { EDITABLE, camposDe } from './registros.js';
@@ -133,7 +133,7 @@ const PERIODO_TXT = { 7: 'Últimos 7 días', 30: 'Últimos 30 días' };
  */
 export async function getResumen({ periodo = '30' } = {}) {
   const v = await vistaActual(await openDb());
-  const { ahora: a, semanas, periodo: p } = resumenLab(v, { periodo });
+  const { ahora: a, semanas, periodo: p, bitacora: b } = resumenLab(v, { periodo });
 
   const jaulasSub = a.jaulas.total
     ? [a.jaulas.generaciones.map(g => (g.n > 1 ? `F${g.generacion} ×${g.n}` : `F${g.generacion}`)).join(' · '),
@@ -258,8 +258,19 @@ export async function getResumen({ periodo = '30' } = {}) {
     ]
   };
 
+  const bitacora = b && {
+    titulo: 'BITÁCORA HISTÓRICA',
+    nota: `${diaTxt(b.desde)}/${b.desde.slice(0, 4)} al ${diaTxt(b.hasta)}/${b.hasta.slice(0, 4)} · ${b.filas} registros`,
+    tiles: [
+      { valor: `${kgTxt(b.recolectas.g)} g`, label: 'huevos', sub: `${b.recolectas.n} recolectas con peso` },
+      { valor: `${kgTxt(b.soplados.kg)} kg`, label: 'larvas sopladas', sub: `${b.soplados.n} registros con peso utilizable` },
+      { valor: `${kgTxt(b.secados.kg)} kg`, label: 'producto seco', sub: `${b.secados.n} lotes con peso final` },
+      { valor: `${kgTxt(b.recepciones.kg)} kg`, label: 'bagazo recibido', sub: `${b.recepciones.n} entregas con peso conciliado` }
+    ]
+  };
+
   return ok({
-    ahora, alerta,
+    ahora, alerta, bitacora,
     semanas: semanas.map(s => ({
       desde: s.desde, etiqueta: diaTxt(s.desde), en_curso: s.en_curso,
       titulo: s.en_curso ? 'Esta semana (en curso)' : `Semana del ${diaTxt(s.desde)}`,
@@ -660,7 +671,7 @@ export async function getFormRecolecta() {
     jaulas: v.jaulas.filter(j => !v.cfg.reglas_estrictas || j.fase === 'activa')
       .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
       .map(j => ({ id: j.id, nombre: j.nombre, letra: j.letra, generacion: j.generacion,
-                   siguiente: siguienteIncubadora(j.generacion, j.letra, codigos).codigo,
+                   siguiente: siguienteIncubadora(generacionDeHuevos(j.generacion), j.letra, codigos).codigo,
                    hoy: v.incubadoras.some(i => i.jaula_id === j.id && i.dia0 === v.hoy) })),
     // What the screen works the bandejas out with, as it is typed (protocolo.js).
     ajustes: { huevos_bandeja_min_g: v.cfg.huevos_bandeja_min_g, huevos_bandeja_max_g: v.cfg.huevos_bandeja_max_g },
@@ -675,7 +686,7 @@ export async function previewRecolecta({ jaula_id, fecha } = {}) {
   const v = await vistaActual(await openDb());
   const j = v.por.jaula.get(jaula_id);
   if (!j) return ok(null);
-  const gen = generacionDeJaula(jaula_id, fecha || new Date().toISOString(), { jaulas: v.jaulas, ingresos: v.ingresos });
+  const gen = generacionDeHuevos(generacionDeJaula(jaula_id, fecha || new Date().toISOString(), { jaulas: v.jaulas, ingresos: v.ingresos }));
   return ok({ generacion: gen, codigo: siguienteIncubadora(gen, j.letra, v.incubadoras.map(i => i.codigo)).codigo });
 }
 
@@ -763,7 +774,7 @@ export async function previewIngreso({ kg_larvas, n_bandejas = 1 } = {}) {
   const gen = r.generacion_larvas;
   return ok({
     ...r,
-    generacion_jaula: gen === null ? null : gen + 1,
+    generacion_jaula: gen,
     codigos: gen === null ? [] : siguientesBandejas(gen, ahora, Math.max(1, Number(n_bandejas) || 1),
                                                     v.bandejas.map(b => b.codigo)).map(c => c.codigo)
   });

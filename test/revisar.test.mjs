@@ -13,7 +13,8 @@ const cfg = mergeProtocolo([]);
 const T = s => new Date(s).toISOString();
 const flags = (r, k) => r.get(k) || [];
 
-const jaulas = [{ id: 'j', nombre: 'ICA', generacion_inicial: 7 }];
+// An F6 cage: its eggs, and so its incubadoras, are F7.
+const jaulas = [{ id: 'j', nombre: 'ICA', generacion_inicial: 6 }];
 const incubadoras = [{ id: 'i', codigo: 'F7A-1', jaula_id: 'j', generacion: 7, recolecta_at: T('2026-10-01T13:00:00Z'),
                        dia0: '2026-10-01', created_at: T('2026-10-01T13:00:00Z') }];
 const cajas = [{ id: 'c', codigo: 'F7A-1-01', incubadora_id: 'i' }];
@@ -65,9 +66,9 @@ test('a generation mismatch, reviewed and accepted, stays accepted', () => {
 });
 
 test('ingresos: an earlier separación arriving late, or an earlier ingreso corrected', () => {
-  const ing1 = { id: 'g1', jaula_id: 'j', fecha: T('2026-10-18T15:00:00Z'), kg_larvas: 0.1, generacion: 8,
+  const ing1 = { id: 'g1', jaula_id: 'j', fecha: T('2026-10-18T15:00:00Z'), kg_larvas: 0.1, generacion: 7,
                  created_at: T('2026-10-18T15:00:00Z') };
-  const ing2 = { id: 'g2', jaula_id: 'k', fecha: T('2026-10-20T15:00:00Z'), kg_larvas: 0.1, generacion: 8,
+  const ing2 = { id: 'g2', jaula_id: 'k', fecha: T('2026-10-20T15:00:00Z'), kg_larvas: 0.1, generacion: 7,
                  created_at: T('2026-10-20T15:00:00Z') };
   const d = { incubadoras, cajas, jaulas, separaciones: [sep], ingresos: [ing1, ing2] };
   const pool = pool2(d, cfg);
@@ -92,7 +93,7 @@ test('an ingreso whose larvae no longer match the generation it gave the cage', 
                 created_at: T('2026-10-18T15:00:00Z') };
   const d = { incubadoras, cajas, jaulas, separaciones: [sep], ingresos: [ing] };
   assert.deepEqual(flags(revisiones(d, cfg, pool2(d, cfg)), 'ingreso:g'),
-                   ['Sus larvas son F7: el insectario sería F8, no F9.']);
+                   ['Sus larvas son F7: el insectario sería F7, no F9.']);
 });
 
 test('a corrected incubadora flags its chequeos; the cage generation must match', () => {
@@ -101,9 +102,9 @@ test('a corrected incubadora flags its chequeos; the cage generation must match'
   const r = revisiones({ jaulas, incubadoras: [editada], chequeos: [chequeo] }, cfg);
   assert.deepEqual(flags(r, 'chequeo:k'), ['Se corrigió la incubadora F7A-1.']);
 
-  // The cage was registered as F6 after all: its first-cycle incubadora says F7.
-  const r2 = revisiones({ jaulas: [{ ...jaulas[0], generacion_inicial: 6 }], incubadoras }, cfg);
-  assert.deepEqual(flags(r2, 'incubadora:i'), ['Su insectario era F6 en esa recolecta; esta incubadora dice F7.']);
+  // The cage was registered as F5 after all: its eggs were F6, and the incubadora says F7.
+  const r2 = revisiones({ jaulas: [{ ...jaulas[0], generacion_inicial: 5 }], incubadoras }, cfg);
+  assert.deepEqual(flags(r2, 'incubadora:i'), ['Su insectario era F5 en esa recolecta, así que sus huevos son F6; esta incubadora dice F7.']);
   assert.equal(generacionDeJaula('j', T('2026-10-01T13:00:00Z'), {
     jaulas, ingresos: [{ jaula_id: 'j', fecha: T('2026-09-20T13:00:00Z'), generacion: 9 }] }), 9);
 });

@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  PROTOCOLO_DEFAULTS, mergeProtocolo, repartoSeparacion, bandejasParaHuevos, huevosPorBandeja,
+  PROTOCOLO_DEFAULTS, mergeProtocolo, repartoSeparacion, bandejasParaHuevos, huevosPorBandeja, generacionDeHuevos,
   diaCiclo, diaSemana, timing,
   pasosIncubadora, pasosCaja, estadoJaula, pasosJaula, pasosCochada, cargasDeCaja, cargaDistribucion
 } from '../src/data/protocolo.js';
@@ -55,6 +55,13 @@ test('the 98/2 split rounds exactly like Postgres numeric', () => {
   assert.deepEqual(repartoSeparacion(0.125, 98), { coccion_kg: 0.123, retorno_kg: 0.002 });
   assert.deepEqual(repartoSeparacion('7,3'.replace(',', '.'), 97.5), { coccion_kg: 7.118, retorno_kg: 0.182 });
   assert.deepEqual(repartoSeparacion(0, 98), { coccion_kg: 0, retorno_kg: 0 });
+});
+
+test('the generation changes at the recolecta: an F8 insectario lays F9 eggs', () => {
+  assert.equal(generacionDeHuevos(8), 9);
+  assert.equal(generacionDeHuevos('8'), 9);
+  assert.equal(generacionDeHuevos(0), 1);
+  assert.equal(generacionDeHuevos(null), null);
 });
 
 test('bandejas from the eggs: within 2–5 g each, proposing the middle of the range', () => {

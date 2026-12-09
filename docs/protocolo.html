@@ -144,7 +144,7 @@
   <section>
     <h2>El ciclo completo</h2>
     <ol class="chain">
-      <li class="task"><b>recolecta</b> <span class="what">Lunes, miércoles y viernes, de cada insectario activo. Es el día 0: desde aquí se cuenta la edad. Los huevos se reparten en bandejas, de 2 a 5 g cada una, con 400 g de alimento inicial por bandeja.</span></li>
+      <li class="task"><b>recolecta</b> <span class="what">Lunes, miércoles y viernes, de cada insectario activo. Es el día 0: desde aquí se cuenta la edad. Los huevos se reparten en bandejas, de 2 a 5 g cada una, con 400 g de alimento inicial por bandeja. Aquí cambia la generación: los huevos de un insectario F8 son F9.</span></li>
       <li><span class="proc">INCUBADORA</span> <span class="what">Días 0 a 7. Chequeo el día 3.</span></li>
       <li class="task"><b>tamizado, pesado y distribución</b> <span class="what">Día 7. La incubadora se reparte en varias cajas de engorde.</span></li>
       <li><span class="proc">BANDEJAS DE ENGORDE</span> <span class="what">Días 7 a ~16. Cargas los días 7, 10 y 13; chequeos los días 10 y 14; ayuno los días 14 y 15.</span></li>
@@ -155,7 +155,7 @@
         </div>
       </li>
       <li><span class="proc">BANDEJAS DE PUPACIÓN</span> <span class="what">Entran al insectario el mismo día que se arman.</span></li>
-      <li class="task"><b>ingreso al insectario</b> <span class="what">Repuebla un insectario ya cerrado y limpio: empieza una generación nueva.</span></li>
+      <li class="task"><b>ingreso al insectario</b> <span class="what">Repuebla un insectario ya cerrado y limpio, que toma la generación de sus larvas.</span></li>
       <li><span class="proc">INSECTARIO</span> <span class="what">~14 días dando recolectas (lunes, miércoles y viernes). Luego: <b>cierre</b> → <b>limpieza</b> → nuevo <b>ingreso</b>.</span></li>
     </ol>
   </section>
@@ -287,7 +287,7 @@
       <table>
         <thead><tr><th>Qué</th><th>Ejemplo</th><th>Cómo se lee</th></tr></thead>
         <tbody>
-          <tr><td>Incubadora</td><td class="code">F8A-12</td><td>Generación 8 · insectario A · recolecta 12 de esa generación (vuelve a 1 con cada generación). Se escribe en todas sus bandejas.</td></tr>
+          <tr><td>Incubadora</td><td class="code">F8A-12</td><td>Generación 8 de los huevos (los puso un insectario F7) · insectario A · recolecta 12 de esa generación (vuelve a 1 con cada generación). Se escribe en todas sus bandejas.</td></tr>
           <tr><td>Caja de engorde</td><td class="code">F8A-12-03</td><td>Caja 3 de la incubadora F8A-12.</td></tr>
           <tr><td>Bandeja de pupación</td><td class="code">F8-B2810-1</td><td>Generación de sus larvas · armada el 28/10 · número 1 del día.</td></tr>
           <tr><td>Cochada</td><td class="code">H-2810-1</td><td>Horno · 28/10 · número 1 del día.</td></tr>
@@ -304,7 +304,7 @@
     <div class="grid2">
       <div><h3>Edad</h3><p>Días desde la recolecta. Las cajas heredan la de su incubadora. Una bandeja de pupación que junta varias cajas muestra el rango de edades y trabaja con su promedio simple.</p></div>
       <div><h3>Bandeja</h3><p>Cada incubadora y cada caja de engorde es una bandeja, activa hasta que se distribuye o se separa. No se registran aparte: una recolecta dice cuántas ocupa. Las bandejas de pupación son otra cosa: se arman con el 2 % y entran al insectario.</p></div>
-      <div><h3>Generación</h3><p>Cada insectario se registra una vez con su generación actual. Al repoblarlo, su generación pasa a ser la de sus bandejas de pupación + 1. Si una bandeja mezcla generaciones (no debería), la app avisa y usa la más común.</p></div>
+      <div><h3>Generación</h3><p>Cada insectario se registra una vez con su generación actual. Al repoblarlo toma la generación de sus larvas: sus moscas son esas mismas larvas. La generación cambia en la <b>recolecta</b>: los huevos son la siguiente, y así se numeran las incubadoras (de un insectario F8 salen F9A-1, F9A-2…). Si una bandeja mezcla generaciones (no debería), la app avisa y usa la más común.</p></div>
       <div><h3>Estado</h3><p>Todo es <b>activo</b> o <b>inactivo</b>: la incubadora deja de estar activa al distribuirse, la caja al separarse, la bandeja de pupación al entrar al insectario, la cochada al terminar el horno y el insectario al cerrarse.</p></div>
       <div><h3>Unidades</h3><p><b>Gramos</b>: peso inicial de la incubadora, alimento inicial por bandeja y peso del chequeo del día 3. <b>Kilos</b>: todo lo demás. Temperatura en °C, humedad en %.</p></div>
     </div>

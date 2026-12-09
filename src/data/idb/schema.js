@@ -61,7 +61,8 @@ export const SYNCED_STORES = [
   'cochada_lectura',
   'ingreso',
   'bandeja_pupacion',
-  'jaula_evento'
+  'jaula_evento',
+  'bitacora_historica'
 ];
 
 /** Stores that are purely local machinery and never pulled from the server. */
@@ -78,6 +79,7 @@ export const STORE_DEFS = {
   // Protocol settings (days, kg, %). Pulled, never written here.
   parametro:        { keyPath: 'id', indexes: [['by_clave', 'clave'], UPD] },
   catalogo:         { keyPath: 'id', indexes: [['by_tipo', 'tipo'], UPD] },
+  bitacora_historica: { keyPath: 'id', indexes: [UPD] },
 
   // Objects registered once.
   contenedor:       { keyPath: 'id', indexes: [UPD] },
@@ -232,7 +234,10 @@ export const MIGRATIONS = [
     }
     db.deleteObjectStore('rack');
     db.deleteObjectStore('movimiento');
-  }
+  },
+
+  // ── v3: historical measurements for Resumen (0012) ──────────────────────
+  db => createStore(db, 'bitacora_historica', { keyPath: 'id', indexes: [['by_updated', 'updated_at']] })
 ];
 
 export const DB_VERSION = MIGRATIONS.length;

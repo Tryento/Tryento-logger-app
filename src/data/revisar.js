@@ -18,7 +18,7 @@
  * is accepted, until the record or anything the disagreement involves changes
  * again. A note or a photo is not a correction (valores_editados_at, 0010).
  */
-import { kg3, repartoSeparacion, PROTOCOLO_DEFAULTS } from './protocolo.js';
+import { kg3, repartoSeparacion, generacionDeHuevos, PROTOCOLO_DEFAULTS } from './protocolo.js';
 import { kgTxt } from './formato.js';
 
 const vivo = r => r && !r.deleted_at;
@@ -72,13 +72,13 @@ export function revisiones(d = {}, cfg = PROTOCOLO_DEFAULTS, pool = null) {
     if (inc && cambioTras(inc, x)) marcar('distribucion', x.id, `Se corrigió la incubadora ${inc.codigo}.`);
   }
 
-  // The cage's generation at each recolecta.
+  // The eggs' generation at each recolecta: the one after the cage's.
   for (const inc of incubadoras) {
-    const esperada = generacionDeJaula(inc.jaula_id, inc.recolecta_at, d);
+    const esperada = generacionDeHuevos(generacionDeJaula(inc.jaula_id, inc.recolecta_at, d));
     const jaula = (d.jaulas || []).find(j => j.id === inc.jaula_id);
     const ingresosJaula = (d.ingresos || []).filter(i => vivo(i) && i.jaula_id === inc.jaula_id);
     if (esperada !== null && Number(inc.generacion) !== esperada && !aceptado(inc, jaula, ingresosJaula)) {
-      marcar('incubadora', inc.id, `Su insectario era F${esperada} en esa recolecta; esta incubadora dice F${inc.generacion}.`);
+      marcar('incubadora', inc.id, `Su insectario era F${esperada - 1} en esa recolecta, así que sus huevos son F${esperada}; esta incubadora dice F${inc.generacion}.`);
     }
   }
 
@@ -131,9 +131,9 @@ export function revisiones(d = {}, cfg = PROTOCOLO_DEFAULTS, pool = null) {
       }
       const fuentes = [...uso.partes.map(p => sepPor.get(p.separacion_id)),
                        ...uso.cajas.map(c => incPor.get(cajaPor.get(c.caja_id)?.incubadora_id))];
-      if (uso.generacion_larvas !== null && Number(ing.generacion) !== uso.generacion_larvas + 1 &&
+      if (uso.generacion_larvas !== null && Number(ing.generacion) !== uso.generacion_larvas &&
           !aceptado(ing, fuentes)) {
-        marcar('ingreso', ing.id, `Sus larvas son F${uso.generacion_larvas}: el insectario sería F${uso.generacion_larvas + 1}, no F${ing.generacion}.`);
+        marcar('ingreso', ing.id, `Sus larvas son F${uso.generacion_larvas}: el insectario sería F${uso.generacion_larvas}, no F${ing.generacion}.`);
       }
     }
   }

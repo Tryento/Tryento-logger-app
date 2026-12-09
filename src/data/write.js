@@ -44,7 +44,7 @@ import { kgTxt, diaTxt, fechaHoraTxt } from './formato.js';
 import { currentUserId } from './session.js';
 import { metaGet, metaSet } from './idb/tx.js';
 import { attachPhoto } from './photo.js';
-import { cargaDef, cargaDistribucion, huevosPorBandeja, kg3 } from './protocolo.js';
+import { cargaDef, cargaDistribucion, huevosPorBandeja, generacionDeHuevos, kg3 } from './protocolo.js';
 import { pool2 } from './pool.js';
 import { generacionDeJaula } from './revisar.js';
 import { EDITABLE, SIEMPRE, camposDe, leerCampo } from './registros.js';
@@ -296,9 +296,9 @@ export async function registrarRecolecta(data = {}) {
     return confirmar(`Con ${bandejas.value} ${bandejas.value === 1 ? 'bandeja' : 'bandejas'} son ${kgTxt(porBandeja.g_bandeja)} g por bandeja; el protocolo pide ${kgTxt(v.cfg.huevos_bandeja_min_g)}–${kgTxt(v.cfg.huevos_bandeja_max_g)} g.`);
   }
 
-  // The cage's generation at that moment (a late recolecta may predate its
-  // last repopulation).
-  const generacion = generacionDeJaula(jaula.id, f.iso, { jaulas: v.jaulas, ingresos: v.ingresos });
+  // The eggs are the generation after the cage's at that moment (a late
+  // recolecta may predate its last repopulation).
+  const generacion = generacionDeHuevos(generacionDeJaula(jaula.id, f.iso, { jaulas: v.jaulas, ingresos: v.ingresos }));
   const { codigo, numero } = siguienteIncubadora(generacion, jaula.letra, v.incubadoras.map(i => i.codigo));
 
   const row = {
@@ -656,9 +656,11 @@ export async function registrarIngreso(data = {}) {
     if (g.error) return invalido('El 2 % no dice de qué generación son estas larvas: escríbela.');
     genLarvas = g.value;
   }
+  if (genLarvas < 1) return invalido('Las larvas son de la generación 1 o una siguiente.');
 
   const prov = await provenance(data.operator_name);
-  const ingreso = { id: uuid(), jaula_id: jaula.id, fecha: f.iso, kg_larvas: kg, generacion: genLarvas + 1,
+  // The insectario takes the larvae's generation; the next one starts at its recolectas.
+  const ingreso = { id: uuid(), jaula_id: jaula.id, fecha: f.iso, kg_larvas: kg, generacion: genLarvas,
                     ...NUEVO, nota: str(data.nota), ...prov };
   const codigos = siguientesBandejas(genLarvas, f.iso, bandejasIn.length, v.bandejas.map(b => b.codigo));
   const bandejas = [];

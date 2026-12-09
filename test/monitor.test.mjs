@@ -17,7 +17,7 @@ const HOY = '2026-10-20', AHORA = Date.parse('2026-10-20T15:00:00Z');
 function lab() {
   return {
     jaula: [
-      { id: 'jA', nombre: 'ICA', letra: 'A', lugar: 'Galpón', generacion_inicial: 7, fase_inicial: 'activa' },
+      { id: 'jA', nombre: 'ICA', letra: 'A', lugar: 'Galpón', generacion_inicial: 6, fase_inicial: 'activa' },
       { id: 'jB', nombre: 'ICB', letra: 'B', lugar: 'Galpón', generacion_inicial: 6, fase_inicial: 'limpia' }
     ],
     incubadora: [
@@ -57,7 +57,7 @@ test('late first, then today, then the next two days, each opening its form', ()
     'hoy|Abrir el ensilado · S2-2909|50 kg · día 21 de maduración',
     'hoy|Chequeo día 14 (inicia el ayuno) · F7A-1|3 cajas: 01, 02, 03',
     'hoy|Chequeo día 3 · F7A-2|Día 3 · 3 bandejas',
-    'proximo|Recolecta · ICA|F7 · Galpón',
+    'proximo|Recolecta · ICA|F6 · Galpón',
     'proximo|Separación · F7A-1|3 cajas: 01, 02, 03'
   ]);
   assert.deepEqual(resumen, { atrasado: 2, hoy: 3, proximo: 2 });

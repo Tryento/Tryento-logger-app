@@ -115,6 +115,14 @@ export function repartoSeparacion(pesoKg, pct = PROTOCOLO_DEFAULTS.pct_coccion) 
   return { coccion_kg: coccionG / 1000, retorno_kg: (g - coccionG) / 1000 };
 }
 
+/**
+ * The generation changes at the recolecta, not when an insectario is built: its
+ * flies are the generation of the larvae that went in, and the eggs they lay are
+ * the next one. An F8 insectario gives F9 incubadoras.
+ */
+export const generacionDeHuevos = genInsectario =>
+  (genInsectario === null || genInsectario === undefined ? null : Number(genInsectario) + 1);
+
 /** Kilos, rounded to the gram, without floating-point dust (0.1 + 0.2). */
 export const kg3 = v => Math.round(Number(v || 0) * 1000) / 1000;
 

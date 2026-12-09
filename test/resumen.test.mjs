@@ -37,11 +37,11 @@ function lab() {
       // ICA was clean when registered; the app saw its cycle begin and end.
       { id: 'jA', nombre: 'ICA', letra: 'A', lugar: 'Galpón', generacion_inicial: 7, fase_inicial: 'limpia', created_at: d('2026-09-01') },
       // ICB already had flies.
-      { id: 'jB', nombre: 'ICB', letra: 'B', lugar: 'Galpón', generacion_inicial: 7, fase_inicial: 'activa', created_at: d('2026-09-01') }
+      { id: 'jB', nombre: 'ICB', letra: 'B', lugar: 'Galpón', generacion_inicial: 6, fase_inicial: 'activa', created_at: d('2026-09-01') }
     ],
     ingreso: [
-      { id: 'g1', jaula_id: 'jA', fecha: d('2026-09-21', '15:00'), kg_larvas: 1.2, generacion: 8, created_at: d('2026-09-21', '15:00') },
-      { id: 'g2', jaula_id: 'jA', fecha: d('2026-10-16', '15:00'), kg_larvas: 1, generacion: 8, created_at: d('2026-10-16', '15:00') }
+      { id: 'g1', jaula_id: 'jA', fecha: d('2026-09-21', '15:00'), kg_larvas: 1.2, generacion: 7, created_at: d('2026-09-21', '15:00') },
+      { id: 'g2', jaula_id: 'jA', fecha: d('2026-10-16', '15:00'), kg_larvas: 1, generacion: 7, created_at: d('2026-10-16', '15:00') }
     ],
     bandeja_pupacion: [
       { id: 'b1', ingreso_id: 'g1', jaula_id: 'jA', numero: 1, codigo: 'F7-B2109-1', peso_kg: 4.7 },
@@ -127,7 +127,7 @@ const vista = (s = lab()) => construirVista(s, cfg, { hoy: HOY, ahora: AHORA });
 test('now: cages, larvae, the oven, the 2 % and the 98 %, food, what is late', () => {
   const { ahora } = resumenLab(vista());
   assert.deepEqual(ahora.jaulas, { total: 2, con_moscas: 2, cerradas: 0, limpias: 0,
-                                   generaciones: [{ generacion: 7, n: 1 }, { generacion: 8, n: 1 }] });
+                                   generaciones: [{ generacion: 6, n: 1 }, { generacion: 7, n: 1 }] });
   assert.deepEqual(ahora.incubadoras, { activas: 2, dias: { min: 1, max: 3 } });
   assert.deepEqual(ahora.cajas, { activas: 0, en_ayuno: 0, dias: null });
   assert.equal(ahora.cochadas_en_horno, 1);
@@ -184,7 +184,7 @@ test('30 days: recolectas per cage, the cage cycle that closed, repopulations', 
   // ICA: repopulated on 21 Sep, closed on 6 Oct, two recolectas in between.
   assert.deepEqual(p.ciclos_jaula, {
     n: 1, dias_prom: 15, recolectas_prom: 2, g_prom: 18,
-    lista: [{ jaula_id: 'jA', nombre: 'ICA', generacion: 8, dias: 15, recolectas: 2, g: 18 }]
+    lista: [{ jaula_id: 'jA', nombre: 'ICA', generacion: 7, dias: 15, recolectas: 2, g: 18 }]
   });
   assert.deepEqual(p.repoblados, { n: 1, kg_larvas: 1, bandejas: 1 });
 });

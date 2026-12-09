@@ -2159,7 +2159,7 @@ class Component extends DCLogic {
       else if (ir) this.goTab(ir);
     };
     vals.resAhora = R ? R.ahora.map(t => ({ valor: t.valor, label: t.label, sub: t.sub, hasSub: !!t.sub, onClick: () => {
-      if (t.filtro) this.setState({ labFiltro: t.filtro });
+      if (t.filtro) this.setState({ labFiltro: t.filtro, ...(t.filtro === 'insectarios' ? { labSoloActivos: false } : {}) });
       this.goTab(t.ir);
     } })) : [];
     // One week is read at a time, the latest unless a column was tapped; both charts follow it.
@@ -2193,7 +2193,8 @@ class Component extends DCLogic {
     vals.resPeriodos = [['7', '7 días'], ['30', '30 días'], ['todo', 'Todo']].map(p =>
       this.chip(p[1], !!P && P.clave === p[0], () => this.open('resumen', { periodo: p[0] }, { push: false })));
     vals.resPeriodoTitulo = P ? P.titulo : '';
-    vals.resSecciones = P ? P.secciones.map(sec => {
+    const secciones = P ? P.secciones : [];
+    vals.resSecciones = (R?.bitacora ? [R.bitacora, ...secciones] : secciones).map(sec => {
       const maxG = Math.max(0, ...(sec.barras || []).map(b => b.g));
       const m = sec.medidor;
       return {
@@ -2207,7 +2208,7 @@ class Component extends DCLogic {
         medidorAncho: m ? m.pct + '%' : '0%', medidorResto: !!m && m.pct < 100,
         lineas: (sec.lineas || []).map(texto => ({ texto }))
       };
-    }) : [];
+    });
 
     /* revisar */
     vals.revisarRows = s.revisar.map(x => ({
@@ -2388,7 +2389,10 @@ class Component extends DCLogic {
 
     if (screen === 'nuevaJaula') {
       vals.faseChips = [['activa', 'Con moscas'], ['limpia', 'Limpio']].map(x => this.chip(x[1], f.fase === x[0], () => this.setField('fase', x[0])));
-      vals.letraHint = 'Sus incubadoras serán F' + (f.generacion || '?') + String(f.letra || '?').toUpperCase() + '-1, -2…';
+      // Its eggs are the next generation (protocolo.js generacionDeHuevos).
+      const genHoy = numero(f.generacion);
+      vals.letraHint = 'Sus moscas son F' + (genHoy === null ? '?' : genHoy) + ': sus huevos, F' + (genHoy === null ? '?' : genHoy + 1) +
+        ', y sus incubadoras serán F' + (genHoy === null ? '?' : genHoy + 1) + String(f.letra || '?').toUpperCase() + '-1, -2…';
     }
 
     if (screen === 'recepcion') {

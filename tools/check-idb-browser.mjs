@@ -291,7 +291,7 @@ console.log('\nEscenario 2 — teléfono con la versión anterior de la base: ra
       await new Promise((res, rej) => {
         const tx = db.transaction(['rack', 'jaula', 'incubadora', 'movimiento', 'outbox'], 'readwrite');
         tx.objectStore('rack').put({ id: 'r1', codigo: 'R1', updated_at: hoy });
-        tx.objectStore('jaula').put({ id: 'j1', nombre: 'ICA', letra: 'A', generacion_inicial: 7, fase_inicial: 'activa', updated_at: hoy, created_at: hoy });
+        tx.objectStore('jaula').put({ id: 'j1', nombre: 'ICA', letra: 'A', generacion_inicial: 6, fase_inicial: 'activa', updated_at: hoy, created_at: hoy });
         tx.objectStore('incubadora').put({ id: 'i1', codigo: 'F7A-1', jaula_id: 'j1', generacion: 7, numero: 1, recolecta_at: hoy, rack_id: 'r1',
                                            peso_inicial_g: 12, alimento_inicial_kg: 2, updated_at: hoy, created_at: hoy });
         tx.objectStore('movimiento').put({ id: 'm1', objeto: 'incubadora', objeto_id: 'i1', rack_hasta: 'r1', fecha: hoy, updated_at: hoy });
@@ -445,7 +445,8 @@ console.log('\nEscenario 4 — el ciclo completo, en la pantalla, en modo proteg
     await paso('registrar el insectario ICA (F7, con moscas)', async () => {
       await abrir('Registrar insectario', 'LETRA EN LOS CÓDIGOS');
       await set('NOMBRE', 'ICA'); await set('LETRA EN LOS CÓDIGOS', 'A'); await set('LUGAR', 'Galpón 1');
-      await set('GENERACIÓN QUE TIENE HOY', '7'); await tap('Con moscas');
+      await set('GENERACIÓN QUE TIENE HOY', '6'); await tap('Con moscas');
+      if (!(await ve('Sus moscas son F6: sus huevos, F7, y sus incubadoras serán F7A-1'))) throw new Error('no explica la generación de los huevos');
       await b.shot('05-nuevo-insectario');
       await guardar('Registrar insectario', 'Insectario registrado');
     }, 'Nueva recolecta');
@@ -563,13 +564,13 @@ console.log('\nEscenario 4 — el ciclo completo, en la pantalla, en modo proteg
     await paso('el insectario ICA', async () => { await tab('Laboratorio'); await ve('ICA · A'); await abrir('ICA · A', 'REGISTROS'); }, 'Cerrar el insectario');
     await paso('cierre', async () => { await tap('Cerrar el insectario'); await confirmar('Registrar cierre', 'Cierre registrado'); }, 'Limpieza del insectario');
     await paso('limpieza', async () => { await tap('Limpieza del insectario'); await confirmar('Registrar limpieza', 'Limpieza registrada'); }, 'Repoblar con el 2 %');
-    await paso('repoblar con 0,2 kg del 2 %: el insectario será F8', async () => {
+    await paso('repoblar con 0,2 kg del 2 %: el insectario toma la generación de sus larvas, F7', async () => {
       await abrir('Repoblar con el 2 %', 'LARVAS DEL 2 %');
       await set('LARVAS DEL 2 % (PESADAS)', '0,2');
-      if (!(await ve('el insectario queda F8'))) throw new Error('no muestra la generación del insectario');
+      if (!(await ve('Larvas F7, 0 días → el insectario queda F7'))) throw new Error('no muestra la generación del insectario');
       await b.shot('14-ingreso');
       await guardar('Repoblar el insectario', 'Insectario repoblado');
-    }, 'F8');
+    }, 'Generación F7');
 
     await paso('recolecta de la nueva generación: F8A-1', async () => {
       await tab('Inicio'); await abrir('Nueva recolecta', 'Código: F8A-1');
@@ -687,7 +688,9 @@ console.log('\nEscenario 4 — el ciclo completo, en la pantalla, en modo proteg
     check((d.cochada_origen || [])[0]?.kg === 9.8, 'la cochada guardó los kg que tomó del 98 %', String((d.cochada_origen || [])[0]?.kg));
     const sep = (d.separacion || [])[0];
     check(sep && sep.peso_total_kg === 12 && sep.valores_editados_at && sep.editado_por === 'Maria', 'la corrección quedó, con quién y cuándo');
-    check((d.ingreso || [])[0]?.generacion === 8 && (d.bandeja_pupacion || []).length === 1, 'ingreso F8 con su bandeja');
+    // Its larvae are F7 (eggs of the F6 cage): the cage takes F7 with them.
+    check((d.ingreso || [])[0]?.generacion === 7 && (d.bandeja_pupacion || []).length === 1, 'ingreso F7 con su bandeja',
+          String((d.ingreso || [])[0]?.generacion));
     check((d.jaula_evento || []).map(e => e.tipo).sort().join(',') === 'cierre,limpieza', 'cierre y limpieza registrados');
     const rpcs = (d.outbox || []).sort((a, b) => a.seq - b.seq).map(i => i.rpc || i.table);
     for (const r of ['contenedor', 'jaula', 'recepcion', 'crear_ensilado', 'incubadora', 'chequeo', 'distribuir',
@@ -726,7 +729,7 @@ console.log('\nEscenario 5 — modo abierto; las dos páginas, desde el inicio y
     const pulsa = async t => { if (!(await waitFor(b, `__t.click(${JSON.stringify(t)})`, 6000))) throw new Error('no encuentro «' + t + '»'); await new Promise(r => setTimeout(r, 300)); };
     const dato = async (l, v, n = 0) => { if (!(await waitFor(b, `__t.set(${JSON.stringify(l)}, ${JSON.stringify(v)}, ${n})`, 6000))) throw new Error('no encuentro «' + l + '»'); };
     await pulsa('Registrar insectario');
-    await dato('NOMBRE', 'ICA'); await dato('LETRA EN LOS CÓDIGOS', 'A'); await dato('GENERACIÓN QUE TIENE HOY', '7');
+    await dato('NOMBRE', 'ICA'); await dato('LETRA EN LOS CÓDIGOS', 'A'); await dato('GENERACIÓN QUE TIENE HOY', '6');
     await pulsa('Con moscas'); await pulsa('Registrar insectario'); await hay('Insectario registrado');
     await waitFor(b, `!document.querySelector('textarea')`, 6000);
     await new Promise(r => setTimeout(r, 400));

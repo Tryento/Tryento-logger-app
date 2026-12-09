@@ -46,6 +46,10 @@ drop table if exists app.rack;
 alter table app.incubadora
   add column if not exists n_bandejas int not null default 1 check (n_bandejas >= 1);
 
+-- Los huevos se pesan al miligramo (0,009 g): con dos decimales se redondeaban.
+alter table app.incubadora alter column peso_inicial_g type numeric(10,3);
+alter table app.chequeo    alter column peso_g         type numeric(10,3);
+
 
 -- ── 2. Los ajustes nuevos ───────────────────────────────────────────────────
 

@@ -31,7 +31,8 @@ begin
     raise exception 'Falta el ajuste reglas_estrictas: corre supabase/esquema/0011_bandejas_y_reglas.sql.';
   end if;
 
-  for t in select tablename from pg_tables where schemaname = 'app' and tablename <> 'parametro' loop
+  for t in select tablename from pg_tables where schemaname = 'app'
+           and tablename not in ('parametro', 'bitacora_historica') loop
     execute format('grant update on app.%I to anon, authenticated', t);
   end loop;
 end $$;
